@@ -58,6 +58,8 @@ struct HomeView: View {
                             showWriting = true
                         }
                     }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 90)
 
                     if user.hasWrittenToday {
                         actionButton(
@@ -67,6 +69,7 @@ struct HomeView: View {
                         ) {
                             readDestinationTrigger = true
                         }
+                        .padding(.horizontal, 24)
                     }
 
                     IdleAnimationView(
@@ -78,8 +81,6 @@ struct HomeView: View {
                     .accessibilityHidden(true)
                     .padding(.top, 48)
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 90)
                 .animation(.easeInOut, value: user.hasWrittenToday)
 
                 HStack {
