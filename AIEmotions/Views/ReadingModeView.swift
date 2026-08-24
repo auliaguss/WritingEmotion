@@ -108,21 +108,29 @@ struct ReadingModeView: View {
             Theme.background.ignoresSafeArea()
             dotBackground.ignoresSafeArea()
 
-            VStack(spacing: 24) {
-                header
+            ZStack(alignment: .bottom) {
+                VStack(spacing: 24) {
+                    header
 
-                ScrollView {
-                    if let loadError {
-                        Text(loadError)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Theme.error)
-                            .multilineTextAlignment(.center)
+                    ScrollView {
+                        if let loadError {
+                            Text(loadError)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Theme.error)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 20)
+                        }
+
+                        noteCard
                             .padding(.horizontal, 20)
+                            .padding(.bottom, isReadingRemote ? 110 : 24)
                     }
+                }
 
-                    noteCard
+                if isReadingRemote {
+                    readAnotherButton
                         .padding(.horizontal, 20)
-                        .padding(.bottom, 24)
+                        .padding(.bottom, 16)
                 }
             }
         }
@@ -150,30 +158,35 @@ struct ReadingModeView: View {
                         .overlay(Circle().stroke(Theme.ink, lineWidth: 1.5))
                 }
                 .accessibilityLabel(isBookmarked ? "Remove bookmark" : "Bookmark writing")
-
-                Button {
-                    readAnother()
-                } label: {
-                    Group {
-                        if isLoadingNext {
-                            ProgressView()
-                                .tint(Theme.ink)
-                        } else {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(Theme.ink)
-                        }
-                    }
-                    .frame(width: 42, height: 42)
-                    .overlay(Circle().stroke(Theme.ink, lineWidth: 1.5))
-                }
-                .disabled(unreadRemoteWritings.isEmpty || isLoadingNext)
-                .opacity(unreadRemoteWritings.isEmpty ? 0.4 : 1)
-                .accessibilityLabel("Read another writing")
             }
         }
         .padding(.horizontal, 20)
         .padding(.top, 12)
+    }
+
+    private var readAnotherButton: some View {
+        Button {
+            readAnother()
+        } label: {
+            HStack(spacing: 8) {
+                if isLoadingNext {
+                    ProgressView()
+                        .tint(Theme.ink)
+                } else {
+                    Text("Read another")
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .bold))
+                }
+            }
+            .font(.system(size: 16, weight: .bold))
+            .foregroundStyle(Theme.ink)
+            .padding(.vertical, 16)
+            .padding(.horizontal, 16)
+        }
+        .hardCard()
+        .disabled(unreadRemoteWritings.isEmpty || isLoadingNext)
+        .opacity(unreadRemoteWritings.isEmpty ? 0.4 : 1)
+        .accessibilityLabel("Read another writing")
     }
 
     private var noteCard: some View {
