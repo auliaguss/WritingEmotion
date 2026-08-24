@@ -3,7 +3,9 @@
 //  AIEmotions
 //
 //  A pannable corkboard backed entirely by published writings from the
-//  live backend. Bookmark and read state remains local on User.
+//  live backend. Bookmark and read state remains local on User. Prompt
+//  text goes through User.displayedWriting so under-18 devices see the
+//  profanity-censored version (see ProfanityFilter.swift).
 //
 
 import SwiftUI
@@ -17,14 +19,14 @@ private struct NoteLayout {
 }
 
 private let noteColors: [Color] = [
-    Color(hex: 0xFFF9C4),
-    Color(hex: 0xFFCCBC),
-    Color(hex: 0xC8E6C9),
-    Color(hex: 0xBBDEFB),
-    Color(hex: 0xE1BEE7),
-    Color(hex: 0xFFE0B2),
-    Color(hex: 0xB2DFDB),
-    Color(hex: 0xF8BBD0),
+    Color(hex: 0x9BF6FF),
+    Color(hex: 0xA0C4FF),
+    Color(hex: 0xBDB2FF),
+    Color(hex: 0xCAFFBF),
+    Color(hex: 0xFDFFB6),
+    Color(hex: 0xFFADAD),
+    Color(hex: 0xFFC6FF),
+    Color(hex: 0xFFD6A5),
 ]
 
 private func layoutsForEntries(count: Int, rows: Int = 3) -> [NoteLayout] {
@@ -288,6 +290,7 @@ struct ReadView: View {
                 ForEach(boardItems) { item in
                     StickyNoteView(
                         writing: item.writing,
+                        displayedPrompt: user.displayedWriting(item.writing.prompt.fullText),
                         color: noteColors[item.layout.colorIndex],
                         rotation: item.layout.rotation,
                         isBookmarked: user.isWritingBookmarked(item.writing.id),
@@ -374,6 +377,7 @@ struct ReadView: View {
 
 private struct StickyNoteView: View {
     let writing: PublishedWritingPreview
+    let displayedPrompt: String
     let color: Color
     let rotation: Double
     var isBookmarked = false
@@ -389,6 +393,15 @@ private struct StickyNoteView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            Image("pin")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 20, height: 20)
+                .foregroundStyle(Theme.accent)
+                .rotationEffect(.degrees(-45))
+                .shadow(color: .black.opacity(0.3), radius: 2, x: 1, y: 2)
+                .frame(maxWidth: .infinity, alignment: .center)
+            
             HStack(spacing: 4) {
                 if isRead {
                     Image(systemName: "eye.fill")
@@ -405,8 +418,8 @@ private struct StickyNoteView: View {
 
             Spacer(minLength: 0)
 
-            Text("\u{201C}\(writing.prompt.fullText)\u{201D}")
-                .font(.system(size: 13, weight: .medium, design: .serif))
+            Text("\u{201C}\(displayedPrompt)\u{201D}")
+                .font(.custom("WaitingfortheSunrise", size: 16))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(4)
                 .multilineTextAlignment(.center)
@@ -415,7 +428,7 @@ private struct StickyNoteView: View {
             Spacer(minLength: 0)
 
             Text(Self.dateFormatter.string(from: writing.publishedAt))
-                .font(.system(size: 10, weight: .medium))
+                .font(.custom("WaitingfortheSunrise", size: 14))
                 .foregroundStyle(Theme.ink.opacity(0.5))
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -432,14 +445,6 @@ private struct StickyNoteView: View {
                     .stroke(Theme.ink.opacity(0.15), lineWidth: 0.5)
             }
         )
-        .overlay(alignment: .top) {
-            Image(systemName: "pin.fill")
-                .font(.system(size: 20))
-                .foregroundStyle(Theme.accent)
-                .rotationEffect(.degrees(-45))
-                .shadow(color: Color.black.opacity(0.3), radius: 2, x: 1, y: 2)
-                .offset(y: -14)
-        }
         .contentShape(Rectangle())
         .onTapGesture {
             guard !isDragging else { return }

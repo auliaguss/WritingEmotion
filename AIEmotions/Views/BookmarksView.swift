@@ -101,9 +101,9 @@ struct BookmarksView: View {
                         openWriting(writing)
                     } label: {
                         StickyNoteCard(
-                            title: writing.prompt.fullText,
+                            title: user.displayedWriting(writing.prompt.fullText),
                             date: writing.publishedAt,
-                            bodyPreview: writing.previewText,
+                            bodyPreview: user.displayedWriting(writing.previewText),
                             emotions: writing.prompt.emotions,
                             color: stickyNoteColors[index % stickyNoteColors.count],
                             rotation: stickyNoteRotation(for: index)

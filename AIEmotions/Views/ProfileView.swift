@@ -298,9 +298,9 @@ struct ProfileView: View {
                             readingItem = .post(post)
                         } label: {
                             StickyNoteCard(
-                                title: post.promptFullText,
+                                title: user.displayedWriting(post.promptFullText),
                                 date: post.publishedAt ?? post.createdAt,
-                                bodyPreview: post.textContent,
+                                bodyPreview: user.displayedWriting(post.textContent),
                                 emotions: post.promptEmotions,
                                 color: stickyNoteColors[index % stickyNoteColors.count],
                                 rotation: stickyNoteRotation(for: index)
@@ -352,9 +352,9 @@ struct ProfileView: View {
                         openBookmarkedWriting(writing)
                     } label: {
                         StickyNoteCard(
-                            title: writing.prompt.fullText,
+                            title: user.displayedWriting(writing.prompt.fullText),
                             date: writing.publishedAt,
-                            bodyPreview: writing.previewText,
+                            bodyPreview: user.displayedWriting(writing.previewText),
                             emotions: writing.prompt.emotions,
                             color: stickyNoteColors[index % stickyNoteColors.count],
                             rotation: stickyNoteRotation(for: index)
