@@ -81,6 +81,15 @@ struct ReadView: View {
     private let minScale: CGFloat = 0.5
     private let maxScale: CGFloat = 3
 
+    @State private var hintVisible = true
+    @State private var hintTimerStarted = false
+    @State private var hintTextJiggle = false
+    @State private var refreshIconRotation: Double = 0
+
+    private var showShakeHint: Bool {
+        hintVisible && !boardItems.isEmpty && !isRefreshing && !isLoadingDetail
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             Theme.background.ignoresSafeArea()
@@ -89,6 +98,21 @@ struct ReadView: View {
 
             if boardItems.isEmpty {
                 emptyState
+            }
+
+            if showShakeHint {
+                shakeHintBadge
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 30)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
+            }
+
+            if !boardItems.isEmpty {
+                manualRefreshButton
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 20)
+                    .padding(.bottom, 28)
+                    .opacity(isLoadingDetail ? 0 : 1)
             }
 
             if isLoadingDetail {
@@ -107,6 +131,9 @@ struct ReadView: View {
             await loadBoard()
         }
         .onShake {
+            withAnimation(.easeOut(duration: 0.3)) {
+                hintVisible = false
+            }
             refreshBoard()
         }
         .fullScreenCover(item: $readingItem) { item in
@@ -221,6 +248,55 @@ struct ReadView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + totalEntranceTime) {
             isRefreshing = false
         }
+    }
+
+    // MARK: - Refresh affordances
+
+    private var shakeHintBadge: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "gyroscope")
+                .font(.system(size: 13, weight: .medium))
+            Text("Shake or tap for new writings")
+                .font(.system(size: 13, weight: .semibold))
+        }
+        .foregroundStyle(Theme.ink)
+        .rotationEffect(.degrees(hintTextJiggle ? -3 : 3))
+        .shadow(color: .black.opacity(0.25), radius: 3, x: 0, y: 2)
+        .onAppear {
+            guard !hintTimerStarted else { return }
+            hintTimerStarted = true
+            withAnimation(.easeInOut(duration: 0.12).repeatForever(autoreverses: true)) {
+                hintTextJiggle = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                withAnimation(.easeOut(duration: 0.3)) {
+                    hintVisible = false
+                }
+            }
+        }
+    }
+
+    private var manualRefreshButton: some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withAnimation(.easeInOut(duration: 0.6)) {
+                refreshIconRotation += 360
+            }
+            withAnimation(.easeOut(duration: 0.3)) {
+                hintVisible = false
+            }
+            refreshBoard()
+        } label: {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 52, height: 52)
+                .rotationEffect(.degrees(refreshIconRotation))
+        }
+        .hardCard(cornerRadius: 26, shadowOffset: 3)
+        .disabled(isRefreshing || isLoadingDetail)
+        .opacity(isRefreshing ? 0.6 : 1)
+        .accessibilityLabel("Refresh writings")
     }
 
     // MARK: - Sections

@@ -46,6 +46,9 @@ struct WritingView: View {
 
     @State private var showScanner = false
     @State private var isRecognizingText = false
+    @State private var showScannerHint = true
+    @State private var scannerHintTimerStarted = false
+    @State private var scannerHintJiggle = false
 
     /// Minimum characters required before "Done" unlocks — keeps people
     /// from spamming empty/junk entries.
@@ -205,15 +208,26 @@ struct WritingView: View {
             .fill(Theme.card)
             .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.ink, lineWidth: 2))
             .frame(height: 260)
-            .overlay(
-                TextEditor(text: $draftText)
-                    .focused($isInputActive)
-                    .disabled(isPublishing)
-                    .font(.custom("WaitingfortheSunrise", size: 24))
-                    .foregroundStyle(Theme.ink)
-                    .scrollContentBackground(.hidden)
-                    .padding(16)
-            )
+            .overlay(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    if draftText.isEmpty {
+                        Text("Your creative writing goes here...")
+                            .font(.custom("WaitingfortheSunrise", size: 24))
+                            .foregroundStyle(Theme.ink.opacity(0.35))
+                            .padding(.horizontal, 21)
+                            .padding(.vertical, 24)
+                            .allowsHitTesting(false)
+                    }
+
+                    TextEditor(text: $draftText)
+                        .focused($isInputActive)
+                        .disabled(isPublishing)
+                        .font(.custom("WaitingfortheSunrise", size: 24))
+                        .foregroundStyle(Theme.ink)
+                        .scrollContentBackground(.hidden)
+                        .padding(16)
+                }
+            }
             .overlay {
                 if isRecognizingText {
                     ZStack {
@@ -225,25 +239,70 @@ struct WritingView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 5))
                 }
             }
-            .overlay(alignment: .bottom) {
+            .overlay(alignment: .bottomTrailing) {
                 cameraButton
-                    .offset(y: 22)
+                    .offset(x: 20, y: 20)
             }
-            .padding(.bottom, 22)
+            .overlay(alignment: .bottomTrailing) {
+                if showScannerHint {
+                    scannerHintBubble
+                        .offset(x: -4, y: 78)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                }
+            }
+            .padding(.bottom, 150)
     }
 
     private var cameraButton: some View {
         Button {
             showScanner = true
+            withAnimation(.easeOut(duration: 0.3)) {
+                showScannerHint = false
+            }
         } label: {
-            Label("Camera", systemImage: "camera.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
+            Image(systemName: "camera.fill")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.card)
+                .frame(width: 60, height: 60)
+                .background(Circle().fill(Theme.ink))
+                .overlay(Circle().stroke(Theme.accent, lineWidth: 2))
         }
-        .hardCard(cornerRadius: 5, shadowOffset: 3)
+        .shadow(color: .black.opacity(0.25), radius: 4, x: 0, y: 3)
         .disabled(isRecognizingText || isPublishing)
+        .accessibilityLabel("Scan handwritten page")
+    }
+
+    private var scannerHintBubble: some View {
+        let shape = SpeechBubbleTail()
+        return Text("Turn handwritten writing into text!")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Theme.ink)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 160)
+            .padding(.horizontal, 14)
+            .padding(.top, 26)
+            .padding(.bottom, 12)
+            .background(
+                ZStack {
+                    shape.fill(Theme.ink).offset(x: 3, y: 4)
+                    shape.fill(Theme.card)
+                    shape.stroke(Theme.ink, lineWidth: 2)
+                }
+            )
+            .rotationEffect(.degrees(scannerHintJiggle ? -2 : 2))
+            .onAppear {
+                guard !scannerHintTimerStarted else { return }
+                scannerHintTimerStarted = true
+                withAnimation(.easeInOut(duration: 0.12).repeatForever(autoreverses: true)) {
+                    scannerHintJiggle = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                    withAnimation(.easeOut(duration: 0.3)) {
+                        showScannerHint = false
+                    }
+                }
+            }
     }
 
     private var tipBanner: some View {
@@ -434,6 +493,31 @@ struct WritingView: View {
             guard !recognized.isEmpty else { return }
             draftText = draftText.isEmpty ? recognized : draftText + "\n\n" + recognized
         }
+    }
+}
+
+/// A rounded-rect callout with a small triangular tail poking out of its
+/// top edge (near the trailing side), pointing up at whatever it's
+/// annotating — used for the camera scanner hint.
+private struct SpeechBubbleTail: Shape {
+    var cornerRadius: CGFloat = 14
+    var tailSize: CGFloat = 12
+    var tailInsetFromTrailing: CGFloat = 22
+
+    func path(in rect: CGRect) -> Path {
+        let bodyRect = CGRect(x: rect.minX, y: rect.minY + tailSize, width: rect.width, height: rect.height - tailSize)
+        var path = Path(roundedRect: bodyRect, cornerRadius: cornerRadius)
+
+        let tipX = bodyRect.maxX - tailInsetFromTrailing
+        let halfBase = tailSize * 0.55
+        var tail = Path()
+        tail.move(to: CGPoint(x: tipX - halfBase, y: bodyRect.minY + 0.5))
+        tail.addLine(to: CGPoint(x: tipX, y: rect.minY))
+        tail.addLine(to: CGPoint(x: tipX + halfBase, y: bodyRect.minY + 0.5))
+        tail.closeSubpath()
+        path.addPath(tail)
+
+        return path
     }
 }
 
