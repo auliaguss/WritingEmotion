@@ -241,16 +241,17 @@ struct WritingView: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 cameraButton
-                    .offset(x: 20, y: 20)
+                    .offset(x: 4, y: 4)
+                    .padding(10)
             }
             .overlay(alignment: .bottomTrailing) {
                 if showScannerHint {
                     scannerHintBubble
-                        .offset(x: -4, y: 78)
+                        .offset(x: -4, y: 62)
                         .transition(.scale(scale: 0.85).combined(with: .opacity))
                 }
             }
-            .padding(.bottom, 150)
+            .padding(.bottom, 130)
     }
 
     private var cameraButton: some View {
@@ -285,7 +286,7 @@ struct WritingView: View {
             .padding(.bottom, 12)
             .background(
                 ZStack {
-                    shape.fill(Theme.ink).offset(x: 3, y: 4)
+                    shape.fill(Theme.ink).offset(x: 5, y: 5)
                     shape.fill(Theme.card)
                     shape.stroke(Theme.ink, lineWidth: 2)
                 }
@@ -500,7 +501,7 @@ struct WritingView: View {
 /// top edge (near the trailing side), pointing up at whatever it's
 /// annotating — used for the camera scanner hint.
 private struct SpeechBubbleTail: Shape {
-    var cornerRadius: CGFloat = 14
+    var cornerRadius: CGFloat = 5
     var tailSize: CGFloat = 12
     var tailInsetFromTrailing: CGFloat = 22
 
