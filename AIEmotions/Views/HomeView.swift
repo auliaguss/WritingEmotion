@@ -23,13 +23,17 @@
 
 import SwiftUI
 import SwiftData
+import AVFoundation
 internal import Combine
 
 struct HomeView: View {
     @Bindable var user: User
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showWriting = false
     @State private var lockBounceTrigger = 0
     @State private var minuteTick = 0
+    @State private var isHomeVisible = false
 
     private static let minuteTimer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
@@ -64,6 +68,15 @@ struct HomeView: View {
                             readDestinationTrigger = true
                         }
                     }
+
+                    IdleAnimationView(
+                        isPlaying: isHomeVisible && scenePhase == .active && !reduceMotion
+                    )
+                    .aspectRatio(4.0 / 3.0, contentMode: .fit)
+                    .frame(maxWidth: .infinity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .padding(.top, 48)
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 90)
@@ -109,6 +122,12 @@ struct HomeView: View {
                 // stay accurate without the user needing to background/
                 // foreground the app.
                 minuteTick += 1
+            }
+            .onAppear {
+                isHomeVisible = true
+            }
+            .onDisappear {
+                isHomeVisible = false
             }
         }
     }
@@ -192,6 +211,101 @@ struct HomeView: View {
                 .frame(maxWidth: .infinity)
         }
     }
+}
+
+/// A controls-free, muted player for the decorative Home screen animation.
+/// `AVPlayerLooper` keeps the transition from the end of the movie back to
+/// its beginning seamless.
+private struct IdleAnimationView: UIViewRepresentable {
+    let isPlaying: Bool
+
+    func makeUIView(context: Context) -> LoopingVideoPlayerView {
+        let view = LoopingVideoPlayerView()
+        if isPlaying {
+            view.play()
+        }
+        return view
+    }
+
+    func updateUIView(_ uiView: LoopingVideoPlayerView, context: Context) {
+        isPlaying ? uiView.play() : uiView.pause()
+    }
+
+    static func dismantleUIView(_ uiView: LoopingVideoPlayerView, coordinator: Void) {
+        uiView.pause()
+    }
+}
+
+private final class LoopingVideoPlayerView: UIView {
+    private var queuePlayer: AVQueuePlayer?
+    private var playerLooper: AVPlayerLooper?
+
+    override class var layerClass: AnyClass {
+        AVPlayerLayer.self
+    }
+
+    private var playerLayer: AVPlayerLayer {
+        layer as! AVPlayerLayer
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        playerLayer.backgroundColor = UIColor.clear.cgColor
+        playerLayer.videoGravity = .resizeAspect
+        configurePlayer()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        backgroundColor = .clear
+        playerLayer.backgroundColor = UIColor.clear.cgColor
+        playerLayer.videoGravity = .resizeAspect
+        configurePlayer()
+    }
+
+    func play() {
+        queuePlayer?.play()
+    }
+
+    func pause() {
+        queuePlayer?.pause()
+    }
+
+    private func configurePlayer() {
+        guard let videoURL = Self.cachedVideoURL else {
+            assertionFailure("IdleAnimation could not be loaded from the asset catalog.")
+            return
+        }
+
+        let player = AVQueuePlayer()
+        player.isMuted = true
+        player.actionAtItemEnd = .none
+
+        let item = AVPlayerItem(url: videoURL)
+        playerLooper = AVPlayerLooper(player: player, templateItem: item)
+        queuePlayer = player
+        playerLayer.player = player
+    }
+
+    /// AVPlayer needs a file URL, while an asset-catalog data set is exposed
+    /// as Data. Materialize it once in the app's temporary directory.
+    private static let cachedVideoURL: URL? = {
+        guard let data = NSDataAsset(name: "IdleAnimation")?.data else {
+            return nil
+        }
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("IdleAnimation")
+            .appendingPathExtension("mov")
+
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }()
 }
 
 #Preview("Fresh day") {

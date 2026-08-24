@@ -256,6 +256,7 @@
 				DEVELOPMENT_TEAM = 48B3GJ6Z4G;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = PinPenPals;
 				INFOPLIST_KEY_NSCameraUsageDescription = "AIEmotions uses your camera to scan a written page and transcribe it into your draft.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -267,7 +268,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = projects.writing.AIEmotions;
+				PRODUCT_BUNDLE_IDENTIFIER = projects.writing.pinpenpals.AIEmotions;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -289,6 +290,7 @@
 				DEVELOPMENT_TEAM = 48B3GJ6Z4G;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = PinPenPals;
 				INFOPLIST_KEY_NSCameraUsageDescription = "AIEmotions uses your camera to scan a written page and transcribe it into your draft.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -300,7 +302,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = projects.writing.AIEmotions;
+				PRODUCT_BUNDLE_IDENTIFIER = projects.writing.pinpenpals.AIEmotions;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
