@@ -371,7 +371,7 @@ struct ReadView: View {
                 ForEach(boardItems) { item in
                     StickyNoteView(
                         writing: item.writing,
-                        displayedPrompt: user.displayedWriting(item.writing.prompt.fullText),
+                        displayedPrompt: user.displayedWriting(displayedPromptText(item.writing.prompt.fullText)),
                         color: noteColors[item.layout.colorIndex],
                         rotation: item.layout.rotation,
                         isBookmarked: user.isWritingBookmarked(item.writing.id),

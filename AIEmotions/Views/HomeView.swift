@@ -160,9 +160,9 @@ struct HomeView: View {
     }
 
     private func actionButton(
-        title: String,
+        title: LocalizedStringKey,
         icon: String,
-        caption: String,
+        caption: LocalizedStringKey,
         isLocked: Bool = false,
         bounceTrigger: Int = 0,
         action: @escaping () -> Void

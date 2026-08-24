@@ -203,7 +203,7 @@ struct ProfileView: View {
         }
     }
 
-    private func toggleButton(_ title: String, tab: ProfileTab) -> some View {
+    private func toggleButton(_ title: LocalizedStringKey, tab: ProfileTab) -> some View {
         let isSelected = selectedTab == tab
         return Button {
             selectedTab = tab
@@ -298,7 +298,7 @@ struct ProfileView: View {
                             readingItem = .post(post)
                         } label: {
                             StickyNoteCard(
-                                title: user.displayedWriting(post.promptFullText),
+                                title: user.displayedWriting(displayedPromptText(post.promptFullText)),
                                 date: post.publishedAt ?? post.createdAt,
                                 bodyPreview: user.displayedWriting(post.textContent),
                                 emotions: post.promptEmotions,
@@ -352,7 +352,7 @@ struct ProfileView: View {
                         openBookmarkedWriting(writing)
                     } label: {
                         StickyNoteCard(
-                            title: user.displayedWriting(writing.prompt.fullText),
+                            title: user.displayedWriting(displayedPromptText(writing.prompt.fullText)),
                             date: writing.publishedAt,
                             bodyPreview: user.displayedWriting(writing.previewText),
                             emotions: writing.prompt.emotions,

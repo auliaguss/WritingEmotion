@@ -22,15 +22,15 @@ enum PostListMode {
 
     var title: String {
         switch self {
-        case .drafts: "Drafts"
-        case .published: "Published"
+        case .drafts: String(localized: "Drafts")
+        case .published: String(localized: "Published")
         }
     }
 
     var emptyMessage: String {
         switch self {
-        case .drafts: "No drafts yet — save one from Write."
-        case .published: "Nothing published yet."
+        case .drafts: String(localized: "No drafts yet — save one from Write.")
+        case .published: String(localized: "Nothing published yet.")
         }
     }
 }
@@ -151,7 +151,7 @@ struct PostRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(displayed(post.promptFullText))
+                Text(displayed(displayedPromptText(post.promptFullText)))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.inkMuted)
                 Spacer()

@@ -155,7 +155,7 @@ struct WritingView: View {
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.ink)
 
-            Text("\u{201C}\(prompt.fullText).\u{201D}")
+            Text("\u{201C}\(displayedPromptText(prompt.fullText)).\u{201D}")
                 .font(.system(size: 24, weight: .bold, design: .serif))
                 .foregroundStyle(Theme.accent)
 
@@ -487,7 +487,7 @@ struct WritingView: View {
                 canRetryPublishing = error.canRetry
                 isPublishing = false
             } catch {
-                publishingError = "Your writing couldn't be published. Please try again."
+                publishingError = String(localized: "Your writing couldn't be published. Please try again.")
                 canRetryPublishing = true
                 isPublishing = false
             }

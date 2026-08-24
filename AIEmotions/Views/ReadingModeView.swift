@@ -46,7 +46,7 @@ struct ReadingModeView: View {
         case .post(let post): post.promptFullText
         case .remote(let writing): writing.prompt.fullText
         }
-        return user.displayedWriting(original)
+        return user.displayedWriting(displayedPromptText(original))
     }
 
     private var bodyText: String {
@@ -73,8 +73,8 @@ struct ReadingModeView: View {
 
     private var bylineName: String {
         switch current {
-        case .post: "You"
-        case .remote: "anonymous"
+        case .post: String(localized: "You")
+        case .remote: String(localized: "anonymous")
         }
     }
 

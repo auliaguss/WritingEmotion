@@ -57,7 +57,7 @@ struct AgeGateView: View {
     }
 
     private func ageOption(
-        title: String,
+        title: LocalizedStringKey,
         systemImage: String,
         storedAge: Int
     ) -> some View {
