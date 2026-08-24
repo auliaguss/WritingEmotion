@@ -265,8 +265,13 @@ struct ReadView: View {
         .onAppear {
             guard !hintTimerStarted else { return }
             hintTimerStarted = true
-            withAnimation(.easeInOut(duration: 0.12).repeatForever(autoreverses: true)) {
-                hintTextJiggle = true
+            // Deferred a tick so this repeatForever animation starts in its
+            // own transaction rather than the one still inserting the rest
+            // of the board — see the matching note in WritingView.swift.
+            DispatchQueue.main.async {
+                withAnimation(.easeInOut(duration: 0.12).repeatForever(autoreverses: true)) {
+                    hintTextJiggle = true
+                }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
                 withAnimation(.easeOut(duration: 0.3)) {

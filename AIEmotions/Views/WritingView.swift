@@ -99,6 +99,7 @@ struct WritingView: View {
                         if let currentPrompt {
                             promptHeader(currentPrompt)
                             textBox
+                                .zIndex(1)
                             tipBanner
                             Spacer(minLength: 30)
                             doneButton
@@ -166,7 +167,7 @@ struct WritingView: View {
                         HStack(spacing: 4) {
                             Text("Shuffle your prompt")
                                 .underline()
-                            Image(systemName: "xmark")
+                            Image(systemName: "shuffle")
                         }
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(todaysPrompts.count > 1 && !promptManager.isGenerating ? Theme.accent : Theme.inkMuted)
@@ -251,7 +252,7 @@ struct WritingView: View {
                         .transition(.scale(scale: 0.85).combined(with: .opacity))
                 }
             }
-            .padding(.bottom, 130)
+            .padding(.bottom, 16)
     }
 
     private var cameraButton: some View {
@@ -295,8 +296,16 @@ struct WritingView: View {
             .onAppear {
                 guard !scannerHintTimerStarted else { return }
                 scannerHintTimerStarted = true
-                withAnimation(.easeInOut(duration: 0.12).repeatForever(autoreverses: true)) {
-                    scannerHintJiggle = true
+                // Deferred a tick so this repeatForever animation starts in
+                // its own transaction, not the one that's still inserting
+                // the rest of the prompt block — otherwise that shared
+                // transaction picks up this curve too, and the prompt quote
+                // jiggles once on first appearance before ever animating on
+                // its own.
+                DispatchQueue.main.async {
+                    withAnimation(.easeInOut(duration: 0.12).repeatForever(autoreverses: true)) {
+                        scannerHintJiggle = true
+                    }
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
                     withAnimation(.easeOut(duration: 0.3)) {
