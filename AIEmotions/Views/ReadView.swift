@@ -18,17 +18,6 @@ private struct NoteLayout {
     let colorIndex: Int
 }
 
-private let noteColors: [Color] = [
-    Color(hex: 0x9BF6FF),
-    Color(hex: 0xA0C4FF),
-    Color(hex: 0xBDB2FF),
-    Color(hex: 0xCAFFBF),
-    Color(hex: 0xFDFFB6),
-    Color(hex: 0xFFADAD),
-    Color(hex: 0xFFC6FF),
-    Color(hex: 0xFFD6A5),
-]
-
 private func layoutsForEntries(count: Int, rows: Int = 3) -> [NoteLayout] {
     let noteW: CGFloat = 180
     let noteH: CGFloat = 200
@@ -47,7 +36,7 @@ private func layoutsForEntries(count: Int, rows: Int = 3) -> [NoteLayout] {
         return NoteLayout(
             position: CGPoint(x: baseX + jitterX, y: baseY + jitterY),
             rotation: Double((index * 47 + 3) % 11) - 5,
-            colorIndex: index % noteColors.count
+            colorIndex: index % stickyNoteColors.count
         )
     }
 }
@@ -372,7 +361,7 @@ struct ReadView: View {
                     StickyNoteView(
                         writing: item.writing,
                         displayedPrompt: user.displayedWriting(displayedPromptText(item.writing.prompt.fullText)),
-                        color: noteColors[item.layout.colorIndex],
+                        color: stickyNoteColors[item.layout.colorIndex],
                         rotation: item.layout.rotation,
                         isBookmarked: user.isWritingBookmarked(item.writing.id),
                         isRead: user.isWritingRead(item.writing.id),

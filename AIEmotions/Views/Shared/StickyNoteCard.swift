@@ -11,17 +11,6 @@
 
 import SwiftUI
 
-let stickyNoteColors: [Color] = [
-    Color(hex: 0x9BF6FF),
-    Color(hex: 0xA0C4FF),
-    Color(hex: 0xBDB2FF),
-    Color(hex: 0xCAFFBF),
-    Color(hex: 0xFDFFB6),
-    Color(hex: 0xFFADAD),
-    Color(hex: 0xFFC6FF),
-    Color(hex: 0xFFD6A5),
-]
-
 /// Deterministic per-index tilt, so a card's rotation stays stable across
 /// view updates instead of re-randomizing on every redraw.
 func stickyNoteRotation(for index: Int) -> Double {

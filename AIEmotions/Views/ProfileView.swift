@@ -19,8 +19,6 @@
 import SwiftUI
 import PhotosUI
 #if canImport(UIKit)
-/// Can delete because we can move to SwiftUI
-import UIKit
 import SwiftData
 #endif
 
@@ -33,7 +31,6 @@ struct ProfileView: View {
     @Environment(\.writingService) private var writingService
     @Bindable var user: User
 
-    @State private var photoItem: PhotosPickerItem?
     @State private var draftBio: String = ""
     @State private var isEditing = false
     @State private var selectedTab: ProfileTab = .published
@@ -56,58 +53,6 @@ struct ProfileView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     header
-
-                    PhotosPicker(selection: $photoItem, matching: .images) {
-                        avatar
-                    }
-                    .onChange(of: photoItem) { _, newItem in
-                        Task {
-                            if let data = try? await newItem?.loadTransferable(type: Data.self) {
-                                user.updateProfile(newBio: user.profileText, newPictureData: data)
-                            }
-                        }
-                    }
-
-                    VStack(spacing: 10) {
-                        if isEditing {
-                            TextField("Say something about your writing…", text: $draftBio, axis: .vertical)
-                                .font(.system(size: 14))
-                                .foregroundStyle(Theme.ink)
-                                .padding(10)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.ink, lineWidth: 1.5))
-
-                            Button {
-                                user.updateProfile(newBio: draftBio, newPictureData: user.profilePictureData)
-                                isEditing = false
-                            } label: {
-                                Text("Save")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(Theme.ink)
-                                    .padding(.horizontal, 20)
-                                    .padding(.vertical, 8)
-                            }
-                            .hardCard(cornerRadius: 16, shadowOffset: 3)
-                        } else {
-                            Text(user.profileText.isEmpty ? "Lorem ipsum" : user.profileText)
-                                .font(.system(size: 13))
-                                .foregroundStyle(user.profileText.isEmpty ? Theme.inkMuted : Theme.ink)
-                                .multilineTextAlignment(.center)
-
-                            Button {
-                                draftBio = user.profileText
-                                isEditing = true
-                            } label: {
-                                Text("Edit bio")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(Theme.ink)
-                                    .padding(.horizontal, 20)
-                                    .padding(.vertical, 8)
-                            }
-                            .hardCard(cornerRadius: 16, shadowOffset: 3)
-                        }
-                    }
-                    .padding(.horizontal, 32)
 
                     EmotionPaletteView(emotionProfile: user.emotionProfile, mode: .topThree)
 
