@@ -22,3 +22,6 @@ extension Color {
         )
     }
 }
+
+/// can be constants as they never change
+/// Change the hex method to get the string and not immediate double, hex

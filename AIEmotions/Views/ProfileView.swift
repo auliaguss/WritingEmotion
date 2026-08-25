@@ -19,6 +19,7 @@
 import SwiftUI
 import PhotosUI
 #if canImport(UIKit)
+/// Can delete because we can move to SwiftUI
 import UIKit
 import SwiftData
 #endif

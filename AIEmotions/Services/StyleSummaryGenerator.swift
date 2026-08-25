@@ -45,6 +45,11 @@ final class StyleSummaryGenerator {
     init() {
         session = LanguageModelSession(instructions: Self.instructions)
     }
+    
+    /// Give more examples to the instruction prompt to "train" it, to generate it better.
+    /// Profanity for example, or other stuff. Basically we tell it to act as a safeguard.
+    /// Save data and regenerate it for other users. Give prompt + add data. Basically, "use this data
+    /// for reference".
 
     private static let instructions = """
     You write a short, warm reflection (2-3 sentences) on someone's recent \
