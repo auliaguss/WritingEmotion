@@ -54,8 +54,8 @@ struct EmotionPaletteView: View {
 
     private var title: String {
         switch mode {
-        case .topThree: "Your emotional palette"
-        case .allEmotions: "Core emotion palette (internal only)"
+        case .topThree: String(localized: "Your emotional palette")
+        case .allEmotions: String(localized: "Core emotion palette (internal only)")
         }
     }
 
@@ -86,7 +86,7 @@ struct EmotionPaletteView: View {
     private func row(_ entry: Entry, maxCount: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(entry.label.capitalized)
+                Text(LocalizedStringKey(entry.label.capitalized))
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.ink)
                 Spacer()

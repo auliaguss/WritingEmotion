@@ -30,6 +30,7 @@ import UIKit
 struct WritingView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.writingService) private var writingService
     @Bindable var user: User
     private let draft: Post?
     @State private var promptManager = PromptManager()
@@ -37,9 +38,17 @@ struct WritingView: View {
     @State private var draftText: String
     @State private var showConfirm = false
     @State private var showMinimumLengthError = false
+    @State private var pendingPost: Post?
+    @State private var pendingRequest: PublishWritingRequest?
+    @State private var isPublishing = false
+    @State private var publishingError: String?
+    @State private var canRetryPublishing = true
 
     @State private var showScanner = false
     @State private var isRecognizingText = false
+    @State private var showScannerHint = true
+    @State private var scannerHintTimerStarted = false
+    @State private var scannerHintJiggle = false
 
     /// Minimum characters required before "Done" unlocks — keeps people
     /// from spamming empty/junk entries.
@@ -90,6 +99,7 @@ struct WritingView: View {
                         if let currentPrompt {
                             promptHeader(currentPrompt)
                             textBox
+                                .zIndex(1)
                             tipBanner
                             Spacer(minLength: 30)
                             doneButton
@@ -145,7 +155,7 @@ struct WritingView: View {
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.ink)
 
-            Text("\u{201C}\(prompt.fullText).\u{201D}")
+            Text("\u{201C}\(displayedPromptText(prompt.fullText)).\u{201D}")
                 .font(.system(size: 24, weight: .bold, design: .serif))
                 .foregroundStyle(Theme.accent)
 
@@ -157,7 +167,7 @@ struct WritingView: View {
                         HStack(spacing: 4) {
                             Text("Shuffle your prompt")
                                 .underline()
-                            Image(systemName: "xmark")
+                            Image(systemName: "shuffle")
                         }
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(todaysPrompts.count > 1 && !promptManager.isGenerating ? Theme.accent : Theme.inkMuted)
@@ -199,14 +209,26 @@ struct WritingView: View {
             .fill(Theme.card)
             .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.ink, lineWidth: 2))
             .frame(height: 260)
-            .overlay(
-                TextEditor(text: $draftText)
-                    .focused($isInputActive)
-                    .font(.system(size: 16))
-                    .foregroundStyle(Theme.ink)
-                    .scrollContentBackground(.hidden)
-                    .padding(16)
-            )
+            .overlay(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    if draftText.isEmpty {
+                        Text("Your creative writing goes here...")
+                            .font(.custom("WaitingfortheSunrise", size: 24))
+                            .foregroundStyle(Theme.ink.opacity(0.35))
+                            .padding(.horizontal, 21)
+                            .padding(.vertical, 24)
+                            .allowsHitTesting(false)
+                    }
+
+                    TextEditor(text: $draftText)
+                        .focused($isInputActive)
+                        .disabled(isPublishing)
+                        .font(.custom("WaitingfortheSunrise", size: 24))
+                        .foregroundStyle(Theme.ink)
+                        .scrollContentBackground(.hidden)
+                        .padding(16)
+                }
+            }
             .overlay {
                 if isRecognizingText {
                     ZStack {
@@ -218,25 +240,79 @@ struct WritingView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 5))
                 }
             }
-            .overlay(alignment: .bottom) {
+            .overlay(alignment: .bottomTrailing) {
                 cameraButton
-                    .offset(y: 22)
+                    .offset(x: 4, y: 4)
+                    .padding(10)
             }
-            .padding(.bottom, 22)
+            .overlay(alignment: .bottomTrailing) {
+                if showScannerHint {
+                    scannerHintBubble
+                        .offset(x: -4, y: 62)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                }
+            }
+            .padding(.bottom, 16)
     }
 
     private var cameraButton: some View {
         Button {
             showScanner = true
+            withAnimation(.easeOut(duration: 0.3)) {
+                showScannerHint = false
+            }
         } label: {
-            Label("Camera", systemImage: "camera.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
+            Image(systemName: "camera.fill")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.card)
+                .frame(width: 60, height: 60)
+                .background(Circle().fill(Theme.ink))
+                .overlay(Circle().stroke(Theme.accent, lineWidth: 2))
         }
-        .hardCard(cornerRadius: 5, shadowOffset: 3)
-        .disabled(isRecognizingText)
+        .shadow(color: .black.opacity(0.25), radius: 4, x: 0, y: 3)
+        .disabled(isRecognizingText || isPublishing)
+        .accessibilityLabel("Scan handwritten page")
+    }
+
+    private var scannerHintBubble: some View {
+        let shape = SpeechBubbleTail()
+        return Text("Turn handwritten writing into text!")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Theme.ink)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 160)
+            .padding(.horizontal, 14)
+            .padding(.top, 26)
+            .padding(.bottom, 12)
+            .background(
+                ZStack {
+                    shape.fill(Theme.ink).offset(x: 5, y: 5)
+                    shape.fill(Theme.card)
+                    shape.stroke(Theme.ink, lineWidth: 2)
+                }
+            )
+            .rotationEffect(.degrees(scannerHintJiggle ? -2 : 2))
+            .onAppear {
+                guard !scannerHintTimerStarted else { return }
+                scannerHintTimerStarted = true
+                // Deferred a tick so this repeatForever animation starts in
+                // its own transaction, not the one that's still inserting
+                // the rest of the prompt block — otherwise that shared
+                // transaction picks up this curve too, and the prompt quote
+                // jiggles once on first appearance before ever animating on
+                // its own.
+                DispatchQueue.main.async {
+                    withAnimation(.easeInOut(duration: 0.12).repeatForever(autoreverses: true)) {
+                        scannerHintJiggle = true
+                    }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                    withAnimation(.easeOut(duration: 0.3)) {
+                        showScannerHint = false
+                    }
+                }
+            }
     }
 
     private var tipBanner: some View {
@@ -275,12 +351,16 @@ struct WritingView: View {
                 .padding(.vertical, 16)
         }
         .hardCard()
+        .disabled(isPublishing)
     }
 
     private func confirmOverlay(prompt: PromptData) -> some View {
         ZStack {
             Theme.overlay.ignoresSafeArea()
-                .onTapGesture { showConfirm = false }
+                .onTapGesture {
+                    guard !isPublishing, pendingRequest == nil else { return }
+                    showConfirm = false
+                }
 
             VStack(spacing: 16) {
                 Text(draft == nil ? "Save for later or publish now?" : "Keep editing later or publish now?")
@@ -293,28 +373,44 @@ struct WritingView: View {
                     .foregroundStyle(Theme.inkMuted)
                     .multilineTextAlignment(.center)
 
+                if isPublishing {
+                    ProgressView("Publishing…")
+                        .tint(Theme.ink)
+                        .foregroundStyle(Theme.ink)
+                }
+
+                if let publishingError {
+                    Text(publishingError)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.error)
+                        .multilineTextAlignment(.center)
+                        .accessibilityLabel("Publishing failed. \(publishingError)")
+                }
+
                 HStack(spacing: 12) {
                     Button {
                         saveDraft(prompt: prompt)
                     } label: {
-                        Text("Save draft")
+                        Text(pendingPost == nil ? "Save draft" : "Keep draft")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Theme.ink)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
                     }
                     .hardCard(cornerRadius: 24, shadowOffset: 3)
+                    .disabled(isPublishing)
 
                     Button {
                         publish(prompt: prompt)
                     } label: {
-                        Text("Publish")
+                        Text(pendingRequest == nil ? "Publish" : "Retry publish")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Theme.card)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
                     }
                     .hardCard(fill: Theme.ink, cornerRadius: 24, shadowOffset: 3)
+                    .disabled(isPublishing || !canRetryPublishing)
                 }
             }
             .padding(22)
@@ -326,7 +422,9 @@ struct WritingView: View {
     // MARK: - Actions
 
     private func saveDraft(prompt: PromptData) {
-        if let draft {
+        if let pendingPost {
+            pendingPost.update(text: draftText, photoData: pendingPost.attachedImageData)
+        } else if let draft {
             draft.update(text: draftText, photoData: draft.attachedImageData)
         } else {
             Post.saveAsDraft(text: draftText, prompt: prompt, photoData: nil, for: user, in: modelContext)
@@ -335,14 +433,65 @@ struct WritingView: View {
     }
 
     private func publish(prompt: PromptData) {
-        if let draft {
-            draft.update(text: draftText, photoData: draft.attachedImageData)
-            draft.publish()
+        guard !isPublishing else { return }
+
+        let post: Post
+        let request: PublishWritingRequest
+
+        if let pendingPost, let pendingRequest {
+            post = pendingPost
+            request = pendingRequest
         } else {
-            let post = Post.saveAsDraft(text: draftText, prompt: prompt, photoData: nil, for: user, in: modelContext)
-            post.publish()
+            if let draft {
+                draft.update(text: draftText, photoData: draft.attachedImageData)
+                post = draft
+            } else {
+                post = Post.saveAsDraft(
+                    text: draftText,
+                    prompt: prompt,
+                    photoData: nil,
+                    for: user,
+                    in: modelContext
+                )
+            }
+
+            request = PublishWritingRequest(
+                clientWritingID: post.uniqueID,
+                title: nil,
+                fullText: post.textContent,
+                prompt: .init(
+                    verb: post.promptVerb,
+                    fullText: post.promptFullText,
+                    emotions: post.promptEmotions
+                )
+            )
+            pendingPost = post
+            pendingRequest = request
         }
-        dismiss()
+
+        isPublishing = true
+        publishingError = nil
+        canRetryPublishing = true
+
+        Task {
+            do {
+                let response = try await writingService.publish(request, deviceID: post.deviceID)
+                guard response.clientWritingID == post.uniqueID else {
+                    throw WritingServiceError.invalidResponse
+                }
+                post.remoteID = response.id
+                post.publish(at: response.publishedAt)
+                dismiss()
+            } catch let error as WritingServiceError {
+                publishingError = error.localizedDescription
+                canRetryPublishing = error.canRetry
+                isPublishing = false
+            } catch {
+                publishingError = String(localized: "Your writing couldn't be published. Please try again.")
+                canRetryPublishing = true
+                isPublishing = false
+            }
+        }
     }
 
     private func recognizeText(from images: [UIImage]) {
@@ -354,6 +503,31 @@ struct WritingView: View {
             guard !recognized.isEmpty else { return }
             draftText = draftText.isEmpty ? recognized : draftText + "\n\n" + recognized
         }
+    }
+}
+
+/// A rounded-rect callout with a small triangular tail poking out of its
+/// top edge (near the trailing side), pointing up at whatever it's
+/// annotating — used for the camera scanner hint.
+private struct SpeechBubbleTail: Shape {
+    var cornerRadius: CGFloat = 5
+    var tailSize: CGFloat = 12
+    var tailInsetFromTrailing: CGFloat = 22
+
+    func path(in rect: CGRect) -> Path {
+        let bodyRect = CGRect(x: rect.minX, y: rect.minY + tailSize, width: rect.width, height: rect.height - tailSize)
+        var path = Path(roundedRect: bodyRect, cornerRadius: cornerRadius)
+
+        let tipX = bodyRect.maxX - tailInsetFromTrailing
+        let halfBase = tailSize * 0.55
+        var tail = Path()
+        tail.move(to: CGPoint(x: tipX - halfBase, y: bodyRect.minY + 0.5))
+        tail.addLine(to: CGPoint(x: tipX, y: rect.minY))
+        tail.addLine(to: CGPoint(x: tipX + halfBase, y: bodyRect.minY + 0.5))
+        tail.closeSubpath()
+        path.addPath(tail)
+
+        return path
     }
 }
 

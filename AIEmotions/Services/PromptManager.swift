@@ -112,7 +112,7 @@ final class PromptManager {
 
     private func generateBatch(biased profile: [String: Int]) async -> [PromptData] {
         guard SystemLanguageModel.default.availability == .available else {
-            generationError = "On-device model unavailable — showing starter prompts instead."
+            generationError = String(localized: "On-device model unavailable — showing starter prompts instead.")
             return Array(Self.fallbackBatch().shuffled().prefix(3))
         }
 
@@ -132,7 +132,7 @@ final class PromptManager {
                 )
             }
         } catch {
-            generationError = error.localizedDescription
+            generationError = String(localized: "Something went wrong generating today's prompts — showing starter prompts instead.")
             return Array(Self.fallbackBatch().shuffled().prefix(3))
         }
     }
@@ -169,7 +169,7 @@ final class PromptManager {
                 coreEmotion: p.coreEmotion.rawValue
             )
         } catch {
-            generationError = error.localizedDescription
+            generationError = String(localized: "Something went wrong generating a new prompt — showing a starter prompt instead.")
             return Self.fallbackBatch().randomElement()!
         }
     }
