@@ -13,12 +13,6 @@ struct AIEmotionsApp: App {
         try? Tips.configure([
             .displayFrequency(.immediate)
         ])
-
-        #if DEBUG
-        // Keep tips visible while refining their presentation, even if the
-        // TipKit datastore remembers a previous close or timeout.
-        Tips.showAllTipsForTesting()
-        #endif
     }
 
     var sharedModelContainer: ModelContainer = {

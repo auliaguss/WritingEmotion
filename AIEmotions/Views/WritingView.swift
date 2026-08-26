@@ -121,8 +121,10 @@ struct WritingView: View {
                     confirmOverlay(prompt: currentPrompt)
                 }
 
-                writingTipOverlay
-                    .zIndex(10)
+                if currentPrompt != nil, !promptManager.isGenerating {
+                    writingTipOverlay
+                        .zIndex(10)
+                }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
@@ -520,6 +522,10 @@ struct WritingView: View {
 private struct WritingGuidanceTip: Tip {
     let minimumCharacterCount: Int
 
+    // A new identifier leaves behind the old display-count/timeout history.
+    // From this version onward, TipKit only invalidates it when it is closed.
+    var id: String { "writing-guidance-v2" }
+
     var title: Text {
         Text("Make it yours")
     }
@@ -533,10 +539,6 @@ private struct WritingGuidanceTip: Tip {
         Image(systemName: "lightbulb.fill")
     }
 
-    var options: [any TipOption] {
-        MaxDisplayCount(1)
-        MaxDisplayDuration(6)
-    }
 }
 
 /// A rounded-rect callout with a small triangular tail poking out of its
