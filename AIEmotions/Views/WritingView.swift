@@ -24,6 +24,7 @@
 import SwiftUI
 import SwiftData
 import TipKit
+import Translation
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -51,6 +52,13 @@ struct WritingView: View {
     @State private var showScannerHint = true
     @State private var scannerHintTimerStarted = false
     @State private var scannerHintJiggle = false
+
+    /// Test bed for translating the (always English, see `PromptManager`)
+    /// generated prompt text into the device's language on the fly via
+    /// Apple's Translation framework, rather than routing it through
+    /// Localizable.xcstrings like the rest of the view's static strings.
+    @State private var translatedPromptText: String?
+    @State private var translationConfiguration: TranslationSession.Configuration?
 
     /// Minimum characters required before "Done" unlocks — keeps people
     /// from spamming empty/junk entries.
@@ -142,6 +150,31 @@ struct WritingView: View {
                 guard draft == nil else { return }
                 await promptManager.generateDailyPromptsIfNeeded(for: user)
             }
+            .onChange(of: currentPrompt?.id, initial: true) { _, _ in
+                translatedPromptText = nil
+                guard currentPrompt != nil else {
+                    translationConfiguration = nil
+                    return
+                }
+                let sourceLanguage = Locale.Language(identifier: "en")
+                guard Locale.current.language.languageCode != sourceLanguage.languageCode else {
+                    translationConfiguration = nil
+                    return
+                }
+                translationConfiguration = TranslationSession.Configuration(
+                    source: sourceLanguage,
+                    target: Locale.current.language
+                )
+            }
+            .translationTask(translationConfiguration) { session in
+                guard let fullText = currentPrompt?.fullText else { return }
+                do {
+                    let response = try await session.translate(fullText)
+                    translatedPromptText = response.targetText
+                } catch {
+                    translatedPromptText = nil
+                }
+            }
         }
     }
 
@@ -160,7 +193,7 @@ struct WritingView: View {
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.ink)
 
-            Text("\u{201C}\(displayedPromptText(prompt.fullText)).\u{201D}")
+            Text("\u{201C}\(translatedPromptText ?? displayedPromptText(prompt.fullText)).\u{201D}")
                 .font(.system(size: 24, weight: .bold, design: .serif))
                 .foregroundStyle(Theme.accent)
 

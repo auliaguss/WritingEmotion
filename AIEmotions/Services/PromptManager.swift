@@ -49,6 +49,15 @@ final class PromptManager {
     private static let instructions = """
     You are a prompt generator for a short-form creative writing app.
 
+    Always write every prompt phrase and emotion label in English, \
+    regardless of the device's system language. The on-device model only \
+    supports a fixed set of languages for generation — defaulting to \
+    English here keeps prompt generation reliable on devices whose \
+    system language isn't one of them (e.g. Bahasa Indonesia), which \
+    would otherwise fail with an unsupported-language error. Displaying \
+    the prompt in the user's own language, if needed, is handled \
+    separately at the UI layer.
+
     Every prompt is a short, evocative "Verb-ing + Object" phrase, 3 to 6 \
     words, present participle (e.g. "Chasing fireflies through fog", \
     "Unpacking a stranger's suitcase", "Whispering to an empty room"). \
