@@ -17,7 +17,6 @@
 //
 
 import SwiftUI
-import PhotosUI
 #if canImport(UIKit)
 import SwiftData
 #endif
@@ -31,8 +30,6 @@ struct ProfileView: View {
     @Environment(\.writingService) private var writingService
     @Bindable var user: User
 
-    @State private var draftBio: String = ""
-    @State private var isEditing = false
     @State private var selectedTab: ProfileTab = .published
     @State private var selectedDraft: Post?
     @State private var readingItem: ReadableItem?
@@ -115,27 +112,6 @@ struct ProfileView: View {
             Spacer()
             Color.clear.frame(width: 34, height: 34)
         }
-    }
-
-    private var avatar: some View {
-        Group {
-            if let data = user.profilePictureData, let uiImage = UIImage(data: data) {
-                Image(uiImage: uiImage)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Circle()
-                    .fill(Theme.card)
-                    .overlay(
-                        Image(systemName: "person.fill")
-                            .font(.system(size: 34))
-                            .foregroundStyle(Theme.ink)
-                    )
-            }
-        }
-        .frame(width: 96, height: 96)
-        .clipShape(Circle())
-        .overlay(Circle().stroke(Theme.ink, lineWidth: 3.5))
     }
 
     private var modeToggle: some View {
