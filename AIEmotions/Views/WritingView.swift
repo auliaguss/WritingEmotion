@@ -23,6 +23,7 @@
 
 import SwiftUI
 import SwiftData
+import TipKit
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -43,6 +44,7 @@ struct WritingView: View {
     @State private var isPublishing = false
     @State private var publishingError: String?
     @State private var canRetryPublishing = true
+    @State private var isWritingTipPresented = true
 
     @State private var showScanner = false
     @State private var isRecognizingText = false
@@ -89,7 +91,7 @@ struct WritingView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
+            ZStack(alignment: .top) {
                 Theme.background.ignoresSafeArea()
 
                 ScrollView {
@@ -100,7 +102,7 @@ struct WritingView: View {
                             promptHeader(currentPrompt)
                             textBox
                                 .zIndex(1)
-                            tipBanner
+                            minimumLengthMessage
                             Spacer(minLength: 30)
                             doneButton
                         } else if promptManager.isGenerating {
@@ -118,6 +120,9 @@ struct WritingView: View {
                 if showConfirm, let currentPrompt {
                     confirmOverlay(prompt: currentPrompt)
                 }
+
+                writingTipOverlay
+                    .zIndex(10)
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
@@ -315,24 +320,30 @@ struct WritingView: View {
             }
     }
 
-    private var tipBanner: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 8) {
-                Text("\u{1F4A1}")
-                Text("Tip: ").fontWeight(.bold) +
-                Text("Be creative. Be yourself. Write in any form you'd like, and reach a minimum of \(Self.minimumCharacterCount) characters.")
-            }
-            .font(.system(size: 13))
-            .foregroundStyle(Theme.tipText)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.tipFill))
+    private var writingTipOverlay: some View {
+        TipView(
+            WritingGuidanceTip(minimumCharacterCount: Self.minimumCharacterCount),
+            isPresented: $isWritingTipPresented
+        )
+        .tipBackground(Theme.tipFill)
+        .tipCornerRadius(12)
+        .tipImageStyle(Theme.tipText)
+        .foregroundStyle(Theme.tipText)
+        .tint(Theme.tipText)
+        .frame(maxWidth: 270)
+        .scaleEffect(0.85, anchor: .topTrailing)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.trailing, 12)
+        .padding(.top, 12)
+        .shadow(color: .black.opacity(0.2), radius: 8, x: 0, y: 4)
+    }
 
-            if showMinimumLengthError && !meetsMinimumLength {
-                Text("Keep writing! You haven't reached the minimum yet.")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.error)
-            }
+    @ViewBuilder
+    private var minimumLengthMessage: some View {
+        if showMinimumLengthError && !meetsMinimumLength {
+            Text("Keep writing! You haven't reached the minimum yet.")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.error)
         }
     }
 
@@ -503,6 +514,28 @@ struct WritingView: View {
             guard !recognized.isEmpty else { return }
             draftText = draftText.isEmpty ? recognized : draftText + "\n\n" + recognized
         }
+    }
+}
+
+private struct WritingGuidanceTip: Tip {
+    let minimumCharacterCount: Int
+
+    var title: Text {
+        Text("Make it yours")
+    }
+
+    var message: Text? {
+        Text("Be creative. Be yourself. Write in any form you'd like, and reach a minimum of \(minimumCharacterCount) characters.")
+            .font(.system(size: 11))
+    }
+
+    var image: Image? {
+        Image(systemName: "lightbulb.fill")
+    }
+
+    var options: [any TipOption] {
+        MaxDisplayCount(1)
+        MaxDisplayDuration(6)
     }
 }
 
