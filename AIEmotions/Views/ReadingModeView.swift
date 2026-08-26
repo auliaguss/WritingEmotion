@@ -42,17 +42,19 @@ struct ReadingModeView: View {
     }()
 
     private var title: String {
-        switch current {
+        let original = switch current {
         case .post(let post): post.promptFullText
         case .remote(let writing): writing.prompt.fullText
         }
+        return user.displayedWriting(displayedPromptText(original))
     }
 
     private var bodyText: String {
-        switch current {
+        let original = switch current {
         case .post(let post): post.textContent
         case .remote(let writing): writing.fullText
         }
+        return user.displayedWriting(original)
     }
 
     private var emotions: [String] {
@@ -71,8 +73,8 @@ struct ReadingModeView: View {
 
     private var bylineName: String {
         switch current {
-        case .post: "You"
-        case .remote: "anonymous"
+        case .post: String(localized: "You")
+        case .remote: String(localized: "anonymous")
         }
     }
 
@@ -106,21 +108,29 @@ struct ReadingModeView: View {
             Theme.background.ignoresSafeArea()
             dotBackground.ignoresSafeArea()
 
-            VStack(spacing: 24) {
-                header
+            ZStack(alignment: .bottom) {
+                VStack(spacing: 24) {
+                    header
 
-                ScrollView {
-                    if let loadError {
-                        Text(loadError)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Theme.error)
-                            .multilineTextAlignment(.center)
+                    ScrollView {
+                        if let loadError {
+                            Text(loadError)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Theme.error)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 20)
+                        }
+
+                        noteCard
                             .padding(.horizontal, 20)
+                            .padding(.bottom, isReadingRemote ? 110 : 24)
                     }
+                }
 
-                    noteCard
+                if isReadingRemote {
+                    readAnotherButton
                         .padding(.horizontal, 20)
-                        .padding(.bottom, 24)
+                        .padding(.bottom, 16)
                 }
             }
         }
@@ -148,30 +158,35 @@ struct ReadingModeView: View {
                         .overlay(Circle().stroke(Theme.ink, lineWidth: 1.5))
                 }
                 .accessibilityLabel(isBookmarked ? "Remove bookmark" : "Bookmark writing")
-
-                Button {
-                    readAnother()
-                } label: {
-                    Group {
-                        if isLoadingNext {
-                            ProgressView()
-                                .tint(Theme.ink)
-                        } else {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(Theme.ink)
-                        }
-                    }
-                    .frame(width: 42, height: 42)
-                    .overlay(Circle().stroke(Theme.ink, lineWidth: 1.5))
-                }
-                .disabled(unreadRemoteWritings.isEmpty || isLoadingNext)
-                .opacity(unreadRemoteWritings.isEmpty ? 0.4 : 1)
-                .accessibilityLabel("Read another writing")
             }
         }
         .padding(.horizontal, 20)
         .padding(.top, 12)
+    }
+
+    private var readAnotherButton: some View {
+        Button {
+            readAnother()
+        } label: {
+            HStack(spacing: 8) {
+                if isLoadingNext {
+                    ProgressView()
+                        .tint(Theme.ink)
+                } else {
+                    Text("Read another")
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .bold))
+                }
+            }
+            .font(.system(size: 16, weight: .bold))
+            .foregroundStyle(Theme.ink)
+            .padding(.vertical, 16)
+            .padding(.horizontal, 16)
+        }
+        .hardCard()
+        .disabled(unreadRemoteWritings.isEmpty || isLoadingNext)
+        .opacity(unreadRemoteWritings.isEmpty ? 0.4 : 1)
+        .accessibilityLabel("Read another writing")
     }
 
     private var noteCard: some View {
@@ -187,15 +202,15 @@ struct ReadingModeView: View {
 
             VStack(alignment: .leading, spacing: 14) {
                 Text(title)
-                    .font(.system(size: 26, weight: .bold, design: .serif))
+                    .font(.custom("WaitingfortheSunrise", size: 30))
                     .foregroundStyle(Theme.accent)
 
                 Text("\(bylineName) · \(Self.relativeFormatter.localizedString(for: date, relativeTo: .now))")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.custom("WaitingfortheSunrise", size: 20))
                     .foregroundStyle(Theme.accent.opacity(0.8))
 
                 Text(bodyText)
-                    .font(.system(size: 17, design: .serif))
+                    .font(.custom("WaitingfortheSunrise", size: 24))
                     .foregroundStyle(Theme.ink)
                     .lineSpacing(8)
                     .frame(maxWidth: .infinity, alignment: .leading)

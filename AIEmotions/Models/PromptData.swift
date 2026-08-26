@@ -14,6 +14,15 @@
 
 import Foundation
 
+/// Looks up a prompt's display text in the localization catalog. Only the
+/// fixed starter phrases in PromptManager.fallbackBatch have entries there —
+/// a freshly model-generated `fullText` has no matching key, so this simply
+/// returns it unchanged (generated prompts are deliberately left in
+/// whatever language the model produced them in).
+func displayedPromptText(_ fullText: String) -> String {
+    Bundle.main.localizedString(forKey: fullText, value: fullText, table: nil)
+}
+
 struct PromptData: Identifiable, Codable, Hashable {
     let id: UUID
     var fullText: String

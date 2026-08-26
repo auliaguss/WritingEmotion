@@ -94,19 +94,19 @@ enum WritingServiceError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidResponse:
-            "The server returned an unexpected response. Please try again."
+            String(localized: "The server returned an unexpected response. Please try again.")
         case .conflictingSubmission:
-            "This writing conflicts with an earlier publish attempt. Keep it as a draft for now."
+            String(localized: "This writing conflicts with an earlier publish attempt. Keep it as a draft for now.")
         case let .rejected(message):
             message
         case .notFound:
-            "This writing is no longer available."
+            String(localized: "This writing is no longer available.")
         case .serverUnavailable:
-            "The writing service is unavailable. Please try again later."
+            String(localized: "The writing service is unavailable. Please try again later.")
         case .connectionFailed:
-            "We couldn't connect to the writing service. Check your connection and try again."
+            String(localized: "We couldn't connect to the writing service. Check your connection and try again.")
         case .decodingFailed:
-            "The writing service returned data the app couldn't read."
+            String(localized: "The writing service returned data the app couldn't read.")
         }
     }
 
@@ -240,7 +240,7 @@ struct HTTPWritingService: WritingService {
         }
         if (400..<500).contains(statusCode) {
             let detail = try? JSONDecoder().decode(APIErrorResponse.self, from: data)
-            return .rejected(detail?.detail ?? "The server rejected this request.")
+            return .rejected(detail?.detail ?? String(localized: "The server rejected this request."))
         }
         return .serverUnavailable
     }

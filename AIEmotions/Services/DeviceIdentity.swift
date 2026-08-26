@@ -9,9 +9,12 @@
 //
 
 import Foundation
+
+/// SwiftUI for UUID
 #if canImport(UIKit)
 import UIKit
 #endif
+
 import Security
 
 enum DeviceIdentity {
@@ -37,6 +40,9 @@ enum DeviceIdentity {
         return UUID().uuidString
         #endif
     }
+    
+    /// Save immediately with UUID, string to keychain
+    /// Struct should be clear when Dictionary usage from Data to String
 
     private static func readFromKeychain() -> String? {
         let query: [String: Any] = [

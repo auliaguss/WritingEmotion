@@ -17,9 +17,7 @@
 //
 
 import SwiftUI
-import PhotosUI
 #if canImport(UIKit)
-import UIKit
 import SwiftData
 #endif
 
@@ -32,9 +30,6 @@ struct ProfileView: View {
     @Environment(\.writingService) private var writingService
     @Bindable var user: User
 
-    @State private var photoItem: PhotosPickerItem?
-    @State private var draftBio: String = ""
-    @State private var isEditing = false
     @State private var selectedTab: ProfileTab = .published
     @State private var selectedDraft: Post?
     @State private var readingItem: ReadableItem?
@@ -55,58 +50,6 @@ struct ProfileView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     header
-
-                    PhotosPicker(selection: $photoItem, matching: .images) {
-                        avatar
-                    }
-                    .onChange(of: photoItem) { _, newItem in
-                        Task {
-                            if let data = try? await newItem?.loadTransferable(type: Data.self) {
-                                user.updateProfile(newBio: user.profileText, newPictureData: data)
-                            }
-                        }
-                    }
-
-                    VStack(spacing: 10) {
-                        if isEditing {
-                            TextField("Say something about your writing…", text: $draftBio, axis: .vertical)
-                                .font(.system(size: 14))
-                                .foregroundStyle(Theme.ink)
-                                .padding(10)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.ink, lineWidth: 1.5))
-
-                            Button {
-                                user.updateProfile(newBio: draftBio, newPictureData: user.profilePictureData)
-                                isEditing = false
-                            } label: {
-                                Text("Save")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(Theme.ink)
-                                    .padding(.horizontal, 20)
-                                    .padding(.vertical, 8)
-                            }
-                            .hardCard(cornerRadius: 16, shadowOffset: 3)
-                        } else {
-                            Text(user.profileText.isEmpty ? "Lorem ipsum" : user.profileText)
-                                .font(.system(size: 13))
-                                .foregroundStyle(user.profileText.isEmpty ? Theme.inkMuted : Theme.ink)
-                                .multilineTextAlignment(.center)
-
-                            Button {
-                                draftBio = user.profileText
-                                isEditing = true
-                            } label: {
-                                Text("Edit bio")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(Theme.ink)
-                                    .padding(.horizontal, 20)
-                                    .padding(.vertical, 8)
-                            }
-                            .hardCard(cornerRadius: 16, shadowOffset: 3)
-                        }
-                    }
-                    .padding(.horizontal, 32)
 
                     EmotionPaletteView(emotionProfile: user.emotionProfile, mode: .topThree)
 
@@ -171,27 +114,6 @@ struct ProfileView: View {
         }
     }
 
-    private var avatar: some View {
-        Group {
-            if let data = user.profilePictureData, let uiImage = UIImage(data: data) {
-                Image(uiImage: uiImage)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Circle()
-                    .fill(Theme.card)
-                    .overlay(
-                        Image(systemName: "person.fill")
-                            .font(.system(size: 34))
-                            .foregroundStyle(Theme.ink)
-                    )
-            }
-        }
-        .frame(width: 96, height: 96)
-        .clipShape(Circle())
-        .overlay(Circle().stroke(Theme.ink, lineWidth: 3.5))
-    }
-
     private var modeToggle: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -203,7 +125,7 @@ struct ProfileView: View {
         }
     }
 
-    private func toggleButton(_ title: String, tab: ProfileTab) -> some View {
+    private func toggleButton(_ title: LocalizedStringKey, tab: ProfileTab) -> some View {
         let isSelected = selectedTab == tab
         return Button {
             selectedTab = tab
@@ -298,9 +220,9 @@ struct ProfileView: View {
                             readingItem = .post(post)
                         } label: {
                             StickyNoteCard(
-                                title: post.promptFullText,
+                                title: user.displayedWriting(displayedPromptText(post.promptFullText)),
                                 date: post.publishedAt ?? post.createdAt,
-                                bodyPreview: post.textContent,
+                                bodyPreview: user.displayedWriting(post.textContent),
                                 emotions: post.promptEmotions,
                                 color: stickyNoteColors[index % stickyNoteColors.count],
                                 rotation: stickyNoteRotation(for: index)
@@ -352,9 +274,9 @@ struct ProfileView: View {
                         openBookmarkedWriting(writing)
                     } label: {
                         StickyNoteCard(
-                            title: writing.prompt.fullText,
+                            title: user.displayedWriting(displayedPromptText(writing.prompt.fullText)),
                             date: writing.publishedAt,
-                            bodyPreview: writing.previewText,
+                            bodyPreview: user.displayedWriting(writing.previewText),
                             emotions: writing.prompt.emotions,
                             color: stickyNoteColors[index % stickyNoteColors.count],
                             rotation: stickyNoteRotation(for: index)

@@ -11,17 +11,6 @@
 
 import SwiftUI
 
-let stickyNoteColors: [Color] = [
-    Color(hex: 0xFFF9C4),
-    Color(hex: 0xFFCCBC),
-    Color(hex: 0xC8E6C9),
-    Color(hex: 0xBBDEFB),
-    Color(hex: 0xE1BEE7),
-    Color(hex: 0xFFE0B2),
-    Color(hex: 0xB2DFDB),
-    Color(hex: 0xF8BBD0),
-]
-
 /// Deterministic per-index tilt, so a card's rotation stays stable across
 /// view updates instead of re-randomizing on every redraw.
 func stickyNoteRotation(for index: Int) -> Double {
@@ -44,6 +33,16 @@ struct StickyNoteCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            Image("pin")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 20, height: 20)
+                .foregroundStyle(Theme.accent)
+                .rotationEffect(.degrees(-45))
+                .shadow(color: .black.opacity(0.3), radius: 2, x: 1, y: 2)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.bottom, 12)
+            
             Text(title)
                 .font(.system(size: 15, weight: .bold, design: .serif))
                 .foregroundStyle(Theme.ink)
@@ -54,9 +53,9 @@ struct StickyNoteCard: View {
                 .foregroundStyle(Theme.ink.opacity(0.6))
 
             Text(bodyPreview)
-                .font(.system(size: 13))
+                .font(.custom("WaitingfortheSunrise", size: 16))
                 .foregroundStyle(Theme.ink.opacity(0.85))
-                .lineLimit(3)
+                .lineLimit(2)
 
             if !emotions.isEmpty {
                 HStack(spacing: 6) {
@@ -85,15 +84,13 @@ struct StickyNoteCard: View {
                     .stroke(Theme.ink.opacity(0.15), lineWidth: 0.5)
             }
         )
-        .overlay(alignment: .top) {
-            Image(systemName: "pin.fill")
-                .font(.system(size: 16))
-                .foregroundStyle(Theme.accent)
-                .rotationEffect(.degrees(-45))
-                .shadow(color: .black.opacity(0.3), radius: 2, x: 1, y: 2)
-                .offset(y: -10)
-        }
         .padding(.top, 8)
         .rotationEffect(.degrees(rotation))
     }
+}
+
+#Preview {
+    VStack {
+        StickyNoteCard(title: "Hello", date: Date(), bodyPreview: "Hello, I'm Emo boi..", emotions: ["Hmm", "Hmm pt2"], color: stickyNoteColors[0], rotation: 4.0)
+    }.padding(128)
 }

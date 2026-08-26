@@ -3,7 +3,9 @@
 //  AIEmotions
 //
 //  A pannable corkboard backed entirely by published writings from the
-//  live backend. Bookmark and read state remains local on User.
+//  live backend. Bookmark and read state remains local on User. Prompt
+//  text goes through User.displayedWriting so under-18 devices see the
+//  profanity-censored version (see ProfanityFilter.swift).
 //
 
 import SwiftUI
@@ -15,17 +17,6 @@ private struct NoteLayout {
     let rotation: Double
     let colorIndex: Int
 }
-
-private let noteColors: [Color] = [
-    Color(hex: 0xFFF9C4),
-    Color(hex: 0xFFCCBC),
-    Color(hex: 0xC8E6C9),
-    Color(hex: 0xBBDEFB),
-    Color(hex: 0xE1BEE7),
-    Color(hex: 0xFFE0B2),
-    Color(hex: 0xB2DFDB),
-    Color(hex: 0xF8BBD0),
-]
 
 private func layoutsForEntries(count: Int, rows: Int = 3) -> [NoteLayout] {
     let noteW: CGFloat = 180
@@ -45,7 +36,7 @@ private func layoutsForEntries(count: Int, rows: Int = 3) -> [NoteLayout] {
         return NoteLayout(
             position: CGPoint(x: baseX + jitterX, y: baseY + jitterY),
             rotation: Double((index * 47 + 3) % 11) - 5,
-            colorIndex: index % noteColors.count
+            colorIndex: index % stickyNoteColors.count
         )
     }
 }
@@ -79,6 +70,15 @@ struct ReadView: View {
     private let minScale: CGFloat = 0.5
     private let maxScale: CGFloat = 3
 
+    @State private var hintVisible = true
+    @State private var hintTimerStarted = false
+    @State private var hintTextJiggle = false
+    @State private var refreshIconRotation: Double = 0
+
+    private var showShakeHint: Bool {
+        hintVisible && !boardItems.isEmpty && !isRefreshing && !isLoadingDetail
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             Theme.background.ignoresSafeArea()
@@ -87,6 +87,21 @@ struct ReadView: View {
 
             if boardItems.isEmpty {
                 emptyState
+            }
+
+            if showShakeHint {
+                shakeHintBadge
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 30)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
+            }
+
+            if !boardItems.isEmpty {
+                manualRefreshButton
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 20)
+                    .padding(.bottom, 28)
+                    .opacity(isLoadingDetail ? 0 : 1)
             }
 
             if isLoadingDetail {
@@ -105,6 +120,9 @@ struct ReadView: View {
             await loadBoard()
         }
         .onShake {
+            withAnimation(.easeOut(duration: 0.3)) {
+                hintVisible = false
+            }
             refreshBoard()
         }
         .fullScreenCover(item: $readingItem) { item in
@@ -221,6 +239,60 @@ struct ReadView: View {
         }
     }
 
+    // MARK: - Refresh affordances
+
+    private var shakeHintBadge: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "gyroscope")
+                .font(.system(size: 13, weight: .medium))
+            Text("Shake or tap for new writings")
+                .font(.system(size: 13, weight: .semibold))
+        }
+        .foregroundStyle(Theme.ink)
+        .rotationEffect(.degrees(hintTextJiggle ? -3 : 3))
+        .shadow(color: .black.opacity(0.25), radius: 3, x: 0, y: 2)
+        .onAppear {
+            guard !hintTimerStarted else { return }
+            hintTimerStarted = true
+            // Deferred a tick so this repeatForever animation starts in its
+            // own transaction rather than the one still inserting the rest
+            // of the board — see the matching note in WritingView.swift.
+            DispatchQueue.main.async {
+                withAnimation(.easeInOut(duration: 0.12).repeatForever(autoreverses: true)) {
+                    hintTextJiggle = true
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                withAnimation(.easeOut(duration: 0.3)) {
+                    hintVisible = false
+                }
+            }
+        }
+    }
+
+    private var manualRefreshButton: some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withAnimation(.easeInOut(duration: 0.6)) {
+                refreshIconRotation += 360
+            }
+            withAnimation(.easeOut(duration: 0.3)) {
+                hintVisible = false
+            }
+            refreshBoard()
+        } label: {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 52, height: 52)
+                .rotationEffect(.degrees(refreshIconRotation))
+        }
+        .hardCard(cornerRadius: 26, shadowOffset: 3)
+        .disabled(isRefreshing || isLoadingDetail)
+        .opacity(isRefreshing ? 0.6 : 1)
+        .accessibilityLabel("Refresh writings")
+    }
+
     // MARK: - Sections
 
     private var header: some View {
@@ -288,7 +360,8 @@ struct ReadView: View {
                 ForEach(boardItems) { item in
                     StickyNoteView(
                         writing: item.writing,
-                        color: noteColors[item.layout.colorIndex],
+                        displayedPrompt: user.displayedWriting(displayedPromptText(item.writing.prompt.fullText)),
+                        color: stickyNoteColors[item.layout.colorIndex],
                         rotation: item.layout.rotation,
                         isBookmarked: user.isWritingBookmarked(item.writing.id),
                         isRead: user.isWritingRead(item.writing.id),
@@ -374,6 +447,7 @@ struct ReadView: View {
 
 private struct StickyNoteView: View {
     let writing: PublishedWritingPreview
+    let displayedPrompt: String
     let color: Color
     let rotation: Double
     var isBookmarked = false
@@ -389,6 +463,15 @@ private struct StickyNoteView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            Image("pin")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 20, height: 20)
+                .foregroundStyle(Theme.accent)
+                .rotationEffect(.degrees(-45))
+                .shadow(color: .black.opacity(0.3), radius: 2, x: 1, y: 2)
+                .frame(maxWidth: .infinity, alignment: .center)
+            
             HStack(spacing: 4) {
                 if isRead {
                     Image(systemName: "eye.fill")
@@ -405,8 +488,8 @@ private struct StickyNoteView: View {
 
             Spacer(minLength: 0)
 
-            Text("\u{201C}\(writing.prompt.fullText)\u{201D}")
-                .font(.system(size: 13, weight: .medium, design: .serif))
+            Text("\u{201C}\(displayedPrompt)\u{201D}")
+                .font(.custom("WaitingfortheSunrise", size: 16))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(4)
                 .multilineTextAlignment(.center)
@@ -415,7 +498,7 @@ private struct StickyNoteView: View {
             Spacer(minLength: 0)
 
             Text(Self.dateFormatter.string(from: writing.publishedAt))
-                .font(.system(size: 10, weight: .medium))
+                .font(.custom("WaitingfortheSunrise", size: 14))
                 .foregroundStyle(Theme.ink.opacity(0.5))
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -432,14 +515,6 @@ private struct StickyNoteView: View {
                     .stroke(Theme.ink.opacity(0.15), lineWidth: 0.5)
             }
         )
-        .overlay(alignment: .top) {
-            Image(systemName: "pin.fill")
-                .font(.system(size: 20))
-                .foregroundStyle(Theme.accent)
-                .rotationEffect(.degrees(-45))
-                .shadow(color: Color.black.opacity(0.3), radius: 2, x: 1, y: 2)
-                .offset(y: -14)
-        }
         .contentShape(Rectangle())
         .onTapGesture {
             guard !isDragging else { return }

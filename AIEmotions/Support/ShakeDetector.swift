@@ -22,6 +22,9 @@ extension UIWindow {
     }
 }
 
+/// Can't be in extension, need to seperate modifier and extensions.
+/// Move the View modifier to another file.
+/// Extensions need to be alone
 private struct ShakeDetector: ViewModifier {
     let action: () -> Void
     func body(content: Content) -> some View {

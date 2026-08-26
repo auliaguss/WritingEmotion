@@ -23,6 +23,7 @@
 
 import SwiftUI
 import SwiftData
+import TipKit
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -43,9 +44,13 @@ struct WritingView: View {
     @State private var isPublishing = false
     @State private var publishingError: String?
     @State private var canRetryPublishing = true
+    @State private var isWritingTipPresented = true
 
     @State private var showScanner = false
     @State private var isRecognizingText = false
+    @State private var showScannerHint = true
+    @State private var scannerHintTimerStarted = false
+    @State private var scannerHintJiggle = false
 
     /// Minimum characters required before "Done" unlocks — keeps people
     /// from spamming empty/junk entries.
@@ -86,7 +91,7 @@ struct WritingView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
+            ZStack(alignment: .top) {
                 Theme.background.ignoresSafeArea()
 
                 ScrollView {
@@ -96,7 +101,8 @@ struct WritingView: View {
                         if let currentPrompt {
                             promptHeader(currentPrompt)
                             textBox
-                            tipBanner
+                                .zIndex(1)
+                            minimumLengthMessage
                             Spacer(minLength: 30)
                             doneButton
                         } else if promptManager.isGenerating {
@@ -114,6 +120,9 @@ struct WritingView: View {
                 if showConfirm, let currentPrompt {
                     confirmOverlay(prompt: currentPrompt)
                 }
+
+                writingTipOverlay
+                    .zIndex(10)
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
@@ -151,7 +160,7 @@ struct WritingView: View {
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.ink)
 
-            Text("\u{201C}\(prompt.fullText).\u{201D}")
+            Text("\u{201C}\(displayedPromptText(prompt.fullText)).\u{201D}")
                 .font(.system(size: 24, weight: .bold, design: .serif))
                 .foregroundStyle(Theme.accent)
 
@@ -163,7 +172,7 @@ struct WritingView: View {
                         HStack(spacing: 4) {
                             Text("Shuffle your prompt")
                                 .underline()
-                            Image(systemName: "xmark")
+                            Image(systemName: "shuffle")
                         }
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(todaysPrompts.count > 1 && !promptManager.isGenerating ? Theme.accent : Theme.inkMuted)
@@ -205,15 +214,26 @@ struct WritingView: View {
             .fill(Theme.card)
             .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.ink, lineWidth: 2))
             .frame(height: 260)
-            .overlay(
-                TextEditor(text: $draftText)
-                    .focused($isInputActive)
-                    .disabled(isPublishing)
-                    .font(.system(size: 16))
-                    .foregroundStyle(Theme.ink)
-                    .scrollContentBackground(.hidden)
-                    .padding(16)
-            )
+            .overlay(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    if draftText.isEmpty {
+                        Text("Your creative writing goes here...")
+                            .font(.custom("WaitingfortheSunrise", size: 24))
+                            .foregroundStyle(Theme.ink.opacity(0.35))
+                            .padding(.horizontal, 21)
+                            .padding(.vertical, 24)
+                            .allowsHitTesting(false)
+                    }
+
+                    TextEditor(text: $draftText)
+                        .focused($isInputActive)
+                        .disabled(isPublishing)
+                        .font(.custom("WaitingfortheSunrise", size: 24))
+                        .foregroundStyle(Theme.ink)
+                        .scrollContentBackground(.hidden)
+                        .padding(16)
+                }
+            }
             .overlay {
                 if isRecognizingText {
                     ZStack {
@@ -225,45 +245,105 @@ struct WritingView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 5))
                 }
             }
-            .overlay(alignment: .bottom) {
+            .overlay(alignment: .bottomTrailing) {
                 cameraButton
-                    .offset(y: 22)
+                    .offset(x: 4, y: 4)
+                    .padding(10)
             }
-            .padding(.bottom, 22)
+            .overlay(alignment: .bottomTrailing) {
+                if showScannerHint {
+                    scannerHintBubble
+                        .offset(x: -4, y: 62)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                }
+            }
+            .padding(.bottom, 16)
     }
 
     private var cameraButton: some View {
         Button {
             showScanner = true
+            withAnimation(.easeOut(duration: 0.3)) {
+                showScannerHint = false
+            }
         } label: {
-            Label("Camera", systemImage: "camera.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
+            Image(systemName: "camera.fill")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.card)
+                .frame(width: 60, height: 60)
+                .background(Circle().fill(Theme.ink))
+                .overlay(Circle().stroke(Theme.accent, lineWidth: 2))
         }
-        .hardCard(cornerRadius: 5, shadowOffset: 3)
+        .shadow(color: .black.opacity(0.25), radius: 4, x: 0, y: 3)
         .disabled(isRecognizingText || isPublishing)
+        .accessibilityLabel("Scan handwritten page")
     }
 
-    private var tipBanner: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 8) {
-                Text("\u{1F4A1}")
-                Text("Tip: ").fontWeight(.bold) +
-                Text("Be creative. Be yourself. Write in any form you'd like, and reach a minimum of \(Self.minimumCharacterCount) characters.")
+    private var scannerHintBubble: some View {
+        let shape = SpeechBubbleTail()
+        return Text("Turn handwritten writing into text!")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Theme.ink)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 160)
+            .padding(.horizontal, 14)
+            .padding(.top, 26)
+            .padding(.bottom, 12)
+            .background(
+                ZStack {
+                    shape.fill(Theme.ink).offset(x: 5, y: 5)
+                    shape.fill(Theme.card)
+                    shape.stroke(Theme.ink, lineWidth: 2)
+                }
+            )
+            .rotationEffect(.degrees(scannerHintJiggle ? -2 : 2))
+            .onAppear {
+                guard !scannerHintTimerStarted else { return }
+                scannerHintTimerStarted = true
+                // Deferred a tick so this repeatForever animation starts in
+                // its own transaction, not the one that's still inserting
+                // the rest of the prompt block — otherwise that shared
+                // transaction picks up this curve too, and the prompt quote
+                // jiggles once on first appearance before ever animating on
+                // its own.
+                DispatchQueue.main.async {
+                    withAnimation(.easeInOut(duration: 0.12).repeatForever(autoreverses: true)) {
+                        scannerHintJiggle = true
+                    }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                    withAnimation(.easeOut(duration: 0.3)) {
+                        showScannerHint = false
+                    }
+                }
             }
-            .font(.system(size: 13))
-            .foregroundStyle(Theme.tipText)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.tipFill))
+    }
 
-            if showMinimumLengthError && !meetsMinimumLength {
-                Text("Keep writing! You haven't reached the minimum yet.")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.error)
-            }
+    private var writingTipOverlay: some View {
+        TipView(
+            WritingGuidanceTip(minimumCharacterCount: Self.minimumCharacterCount),
+            isPresented: $isWritingTipPresented
+        )
+        .tipBackground(Theme.tipFill)
+        .tipCornerRadius(12)
+        .tipImageStyle(Theme.tipText)
+        .foregroundStyle(Theme.tipText)
+        .tint(Theme.tipText)
+        .frame(maxWidth: 270)
+        .scaleEffect(0.85, anchor: .topTrailing)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.trailing, 12)
+        .padding(.top, 12)
+        .shadow(color: .black.opacity(0.2), radius: 8, x: 0, y: 4)
+    }
+
+    @ViewBuilder
+    private var minimumLengthMessage: some View {
+        if showMinimumLengthError && !meetsMinimumLength {
+            Text("Keep writing! You haven't reached the minimum yet.")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.error)
         }
     }
 
@@ -418,7 +498,7 @@ struct WritingView: View {
                 canRetryPublishing = error.canRetry
                 isPublishing = false
             } catch {
-                publishingError = "Your writing couldn't be published. Please try again."
+                publishingError = String(localized: "Your writing couldn't be published. Please try again.")
                 canRetryPublishing = true
                 isPublishing = false
             }
@@ -434,6 +514,53 @@ struct WritingView: View {
             guard !recognized.isEmpty else { return }
             draftText = draftText.isEmpty ? recognized : draftText + "\n\n" + recognized
         }
+    }
+}
+
+private struct WritingGuidanceTip: Tip {
+    let minimumCharacterCount: Int
+
+    var title: Text {
+        Text("Make it yours")
+    }
+
+    var message: Text? {
+        Text("Be creative. Be yourself. Write in any form you'd like, and reach a minimum of \(minimumCharacterCount) characters.")
+            .font(.system(size: 11))
+    }
+
+    var image: Image? {
+        Image(systemName: "lightbulb.fill")
+    }
+
+    var options: [any TipOption] {
+        MaxDisplayCount(1)
+        MaxDisplayDuration(6)
+    }
+}
+
+/// A rounded-rect callout with a small triangular tail poking out of its
+/// top edge (near the trailing side), pointing up at whatever it's
+/// annotating — used for the camera scanner hint.
+private struct SpeechBubbleTail: Shape {
+    var cornerRadius: CGFloat = 5
+    var tailSize: CGFloat = 12
+    var tailInsetFromTrailing: CGFloat = 22
+
+    func path(in rect: CGRect) -> Path {
+        let bodyRect = CGRect(x: rect.minX, y: rect.minY + tailSize, width: rect.width, height: rect.height - tailSize)
+        var path = Path(roundedRect: bodyRect, cornerRadius: cornerRadius)
+
+        let tipX = bodyRect.maxX - tailInsetFromTrailing
+        let halfBase = tailSize * 0.55
+        var tail = Path()
+        tail.move(to: CGPoint(x: tipX - halfBase, y: bodyRect.minY + 0.5))
+        tail.addLine(to: CGPoint(x: tipX, y: rect.minY))
+        tail.addLine(to: CGPoint(x: tipX + halfBase, y: bodyRect.minY + 0.5))
+        tail.closeSubpath()
+        path.addPath(tail)
+
+        return path
     }
 }
 
