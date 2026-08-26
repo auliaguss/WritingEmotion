@@ -327,7 +327,7 @@ struct WritingView: View {
             WritingGuidanceTip(minimumCharacterCount: Self.minimumCharacterCount),
             isPresented: $isWritingTipPresented
         )
-        .tipBackground(Theme.tipFill)
+        .tipBackground(Theme.tipFill.opacity(0.9))
         .tipCornerRadius(12)
         .tipImageStyle(Theme.tipText)
         .foregroundStyle(Theme.tipText)
